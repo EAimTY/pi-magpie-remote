@@ -15,7 +15,7 @@
 
 ## TypeScript and Pi
 
-- Use ESM and strict TypeScript settings; keep the package compatible with Node.js >= 26.
+- Use ESM and strict TypeScript settings; keep the package compatible with Node.js >= 22.19.0.
 - Keep the extension entry at `./src/index.ts`.
 - Do not import from `@earendil-works/pi-ai/api/*`; use public `@earendil-works/pi-ai` exports and `openAIResponsesApi()` from `@earendil-works/pi-ai/compat`.
 - Pi supplies `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-agent-core`, `@earendil-works/pi-tui`, and `typebox`; declare them as optional `*` peer dependencies, never runtime dependencies. The SDK (`1.12.0`) is listed in `devDependencies` for type checking.

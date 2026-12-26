@@ -1,12 +1,31 @@
 {
     "name": "pi-magpie-remote",
     "version": "0.1.0",
+    "description": "Pi extension that connects directly to a remote Magpie gateway with catalog sync, web search, and remote compaction",
+    "keywords": [
+        "pi-package",
+        "pi-extension",
+        "magpie",
+        "openai-responses",
+        "web-search",
+        "remote-compaction"
+    ],
+    "author": "EAimTY <ea.imty@gmail.com>",
     "license": "Apache-2.0 OR MIT",
-    "private": true,
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/EAimTY/pi-magpie-remote.git"
+    },
+    "homepage": "https://github.com/EAimTY/pi-magpie-remote#readme",
+    "bugs": {
+        "url": "https://github.com/EAimTY/pi-magpie-remote/issues"
+    },
     "type": "module",
     "main": "./src/index.ts",
     "files": [
-        "src"
+        "src",
+        "LICENSE-APACHE",
+        "LICENSE-MIT"
     ],
     "scripts": {
         "check": "biome check && tsc --noEmit",
@@ -53,6 +72,6 @@
         "typescript": "^7.1.2"
     },
     "engines": {
-        "node": ">=26"
+        "node": ">=22.19.0"
     }
 }
