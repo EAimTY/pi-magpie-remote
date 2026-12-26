@@ -1,0 +1,39 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+    "vcs": {
+        "clientKind": "git",
+        "enabled": true,
+        "root": ".",
+        "useIgnoreFile": true
+    },
+    "formatter": {
+        "enabled": true,
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineEnding": "lf",
+        "lineWidth": 100,
+        "trailingNewline": true
+    },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            "correctness": {
+                "noUnresolvedImports": "off",
+                "useImportExtensions": "off"
+            }
+        }
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "double",
+            "trailingCommas": "all",
+            "semicolons": "always",
+            "arrowParentheses": "always"
+        }
+    },
+    "json": {
+        "formatter": {
+            "enabled": true
+        }
+    }
+}

@@ -1,0 +1,9 @@
+# macOS
+.DS_Store
+
+# JavaScript
+/node_modules/
+/dist/
+
+# Local test and tool artifacts
+*.log
