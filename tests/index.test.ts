@@ -1265,6 +1265,48 @@ test("entry preserves checkpoint replay when magpie.json is invalid and omits it
         assert.equal(corruptTools.length, 1);
         assert.equal(corruptTools[0]?.type, "function");
         assert.equal(corruptTools[0]?.name, "web_search");
+
+        // Replaying an existing checkpoint in context_with_system works even when magpie.json is
+        // invalid JSON or no longer matches remoteCompaction.models.
+        for (const configContents of [
+            "{invalid json",
+            JSON.stringify({ remoteCompaction: { models: ["other/*"] } }),
+        ]) {
+            await writeFile(join(agentDir, "magpie.json"), configContents);
+            const replayed = (await restore(
+                {
+                    type: "context_with_system",
+                    messages: [
+                        { role: "system", content: "system", timestamp: 0 },
+                        {
+                            role: "compactionSummary",
+                            summary: "Remote compaction completed",
+                            tokensBefore: 50,
+                            timestamp: 1,
+                        },
+                        retained,
+                    ],
+                },
+                context,
+            )) as { messages?: AgentMessage[] } | undefined;
+            assert.deepEqual(replayed?.messages, [
+                { role: "system", content: "system", timestamp: 0 },
+                retained,
+            ]);
+            const replayPayloads: Array<{ input?: unknown }> = [];
+            await provider
+                .streamSimple(model, makeTranscriptContext([retained]), {
+                    apiKey: "session-key",
+                    sessionId: "session-1",
+                    fetch: async () => new Response("same session", { status: 500 }),
+                    onPayload: (payload) => {
+                        replayPayloads.push(payload as { input?: unknown });
+                        return undefined;
+                    },
+                })
+                .result();
+            assert.equal(JSON.stringify(replayPayloads[0]?.input).includes("opaque-old"), true);
+        }
     } finally {
         harness.shutdown();
         globalThis.fetch = originalFetch;
@@ -1897,7 +1939,7 @@ test("entry refreshModels succeeds in-memory with env overrides when auth.json i
             [MAGPIE_PROVIDER_ID]: {
                 type: "api_key",
                 key: "stored-key",
-                env: { MAGPIE_GATEWAY_URL: "http://insecure.example.test" },
+                env: { MAGPIE_GATEWAY_URL: "ftp://invalid.example.test" },
             },
         }),
     ];

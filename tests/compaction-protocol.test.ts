@@ -167,7 +167,7 @@ test("extracts summary from output_text message items", async () => {
     );
 });
 
-test("normalizes endpoint paths and rejects insecure remote or query/fragment URLs", async () => {
+test("normalizes endpoint paths and rejects unsupported protocol or query/fragment URLs", async () => {
     let capturedUrl = "";
     await mockFetch(
         (input) => {
@@ -196,14 +196,22 @@ test("normalizes endpoint paths and rejects insecure remote or query/fragment UR
             });
             assert.equal(capturedUrl, "http://127.0.0.1:8080/v1/responses");
 
+            await requestRemoteCompaction({
+                endpoint: "http://gateway.example/v1",
+                apiKey: "secret-key",
+                model: "codex/gpt-6-luna",
+                input: [],
+            });
+            assert.equal(capturedUrl, "http://gateway.example/v1/responses");
+
             await assert.rejects(
                 requestRemoteCompaction({
-                    endpoint: "http://gateway.example/v1",
+                    endpoint: "ftp://gateway.example/v1",
                     apiKey: "secret-key",
                     model: "codex/gpt-6-luna",
                     input: [],
                 }),
-                /HTTPS/,
+                /HTTP|protocol/i,
             );
             await assert.rejects(
                 requestRemoteCompaction({
@@ -329,7 +337,7 @@ test("wraps non-abort fetch and JSON failures with cause and handles HTTP errors
     );
 });
 
-test("rejects missing, multiple, or empty checkpoints and invalid usage", async () => {
+test("rejects missing, multiple, or empty checkpoints", async () => {
     const cases: Array<{ body: unknown; expected: RegExp }> = [
         {
             body: { output: [{ type: "message" }] },
@@ -348,20 +356,6 @@ test("rejects missing, multiple, or empty checkpoints and invalid usage", async 
             body: { output: [{ type: "compaction", encrypted_content: "" }] },
             expected: /must contain one checkpoint \(received 0\)/,
         },
-        {
-            body: {
-                output: [{ type: "compaction", encrypted_content: "ok" }],
-                usage: { input_tokens: -1, output_tokens: 1, total_tokens: 0 },
-            },
-            expected: /usage is incomplete/,
-        },
-        {
-            body: {
-                output: [{ type: "compaction", encrypted_content: "ok" }],
-                usage: "bad",
-            },
-            expected: /usage is missing or invalid/,
-        },
     ];
 
     for (const { body, expected } of cases) {
@@ -377,6 +371,87 @@ test("rejects missing, multiple, or empty checkpoints and invalid usage", async 
                     }),
                     { name: "TypeError", message: expected },
                 );
+            },
+        );
+    }
+});
+
+test("keeps valid checkpoint when usage is null, missing total_tokens, has null details, or is malformed", async () => {
+    const checkpoint = { type: "compaction", encrypted_content: "ok" };
+    const zeroCost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
+    const cases: Array<{ usage: unknown; expectedUsage: unknown }> = [
+        { usage: null, expectedUsage: undefined },
+        { usage: "bad", expectedUsage: undefined },
+        {
+            usage: { input_tokens: -1, output_tokens: 1, total_tokens: 0 },
+            expectedUsage: undefined,
+        },
+        {
+            usage: { input_tokens: 10, output_tokens: 5, total_tokens: "bad" },
+            expectedUsage: undefined,
+        },
+        {
+            usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: "bad" },
+            expectedUsage: undefined,
+        },
+        {
+            usage: { input_tokens: 10, output_tokens: 5 },
+            expectedUsage: {
+                input: 10,
+                output: 5,
+                cacheRead: 0,
+                cacheWrite: 0,
+                totalTokens: 15,
+                cost: zeroCost,
+            },
+        },
+        {
+            usage: {
+                input_tokens: 100,
+                output_tokens: 20,
+                input_tokens_details: { cached_tokens: 15, cache_write_tokens: 5 },
+                output_tokens_details: null,
+            },
+            expectedUsage: {
+                input: 80,
+                output: 20,
+                cacheRead: 15,
+                cacheWrite: 5,
+                totalTokens: 120,
+                cost: zeroCost,
+            },
+        },
+        {
+            usage: {
+                input_tokens: 10,
+                output_tokens: 5,
+                total_tokens: 15,
+                input_tokens_details: null,
+                output_tokens_details: null,
+            },
+            expectedUsage: {
+                input: 10,
+                output: 5,
+                cacheRead: 0,
+                cacheWrite: 0,
+                totalTokens: 15,
+                cost: zeroCost,
+            },
+        },
+    ];
+
+    for (const { usage, expectedUsage } of cases) {
+        await mockFetch(
+            () => new Response(JSON.stringify({ output: [checkpoint], usage }), { status: 200 }),
+            async () => {
+                const result = await requestRemoteCompaction({
+                    endpoint: "https://gateway.example/v1",
+                    apiKey: "secret-key",
+                    model: "codex/gpt-6-luna",
+                    input: [],
+                });
+                assert.deepEqual(result.checkpoint, checkpoint);
+                assert.deepEqual(result.usage, expectedUsage);
             },
         );
     }

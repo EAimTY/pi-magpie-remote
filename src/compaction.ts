@@ -179,10 +179,12 @@ export function parseRemoteCompactionDetails(value: unknown): RemoteCompactionDe
 }
 
 function sameIdentity(left: RemoteCompactionIdentity, right: RemoteCompactionIdentity): boolean {
-    return (
-        left.model === right.model &&
-        normalizeMagpieEndpoint(left.endpoint) === normalizeMagpieEndpoint(right.endpoint)
-    );
+    if (left.model !== right.model) return false;
+    try {
+        return normalizeMagpieEndpoint(left.endpoint) === normalizeMagpieEndpoint(right.endpoint);
+    } catch {
+        return false;
+    }
 }
 
 function latestCompactionEntry(entries: readonly SessionEntry[]): CompactionEntry | undefined {
@@ -317,7 +319,7 @@ function hasCompleteSummary(messages: readonly AgentMessage[], expectedSummary?:
     return (
         text.length > 0 &&
         text !== REMOTE_COMPACTION_UNREADABLE_SUMMARY &&
-        summary.tokensBefore > 0 &&
+        summary.tokensBefore >= 0 &&
         (expectedSummary === undefined || text === expectedSummary.trim())
     );
 }

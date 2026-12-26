@@ -80,7 +80,7 @@ describe("Magpie config", () => {
         assert.equal(matchesModelGlobs("anything/at/all", ["**"]), true);
     });
 
-    it("normalizes root, subpath, loopback, and /v1 endpoints strictly", () => {
+    it("normalizes root, subpath, HTTP/HTTPS, and /v1 endpoints strictly", () => {
         assert.equal(normalizeMagpieEndpoint("https://gw.example.com/"), "https://gw.example.com");
         assert.equal(
             normalizeMagpieEndpoint("https://gw.example.com///"),
@@ -140,7 +140,15 @@ describe("Magpie config", () => {
         assert.throws(() => normalizeMagpieEndpoint(""));
         assert.throws(() => normalizeMagpieEndpoint("   "));
         assert.throws(() => normalizeMagpieEndpoint("not-a-url"));
-        assert.throws(() => normalizeMagpieEndpoint("http://gw.example.com"));
+        assert.equal(normalizeMagpieEndpoint("http://gw.example.com"), "http://gw.example.com");
+        assert.equal(
+            normalizeMagpieEndpoint("http://100.64.1.2:3425/v1"),
+            "http://100.64.1.2:3425",
+        );
+        assert.equal(
+            normalizeMagpieEndpoint("http://magpie.ts.net:3425"),
+            "http://magpie.ts.net:3425",
+        );
         assert.throws(() => normalizeMagpieEndpoint("ftp://localhost/v1"));
         assert.throws(() => normalizeMagpieEndpoint("ws://localhost:8080/v1"));
         assert.throws(() => normalizeMagpieEndpoint("https://user:pass@gw.example.com"));

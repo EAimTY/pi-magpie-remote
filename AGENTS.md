@@ -3,7 +3,7 @@
 ## Project
 
 - This is a TypeScript Pi extension package. Pi loads the entry declared in `pi.extensions` (`./src/index.ts`); do not add a separate build step for the extension runtime.
-- Provider ID is `magpie`, connecting directly to a remote Magpie gateway over HTTPS (plain HTTP allowed only for `localhost`, `127.0.0.1`, and `[::1]`).
+- Provider ID is `magpie`, connecting directly to a remote Magpie gateway over `http://` or `https://`.
 - All chat models use the `openai-responses` API and send requests to `/v1/responses`.
 - Runtime design targets compatibility with Pi 1.12 RPC sessions and auxiliary processes where extensions may be disabled (via synchronized `models.json`).
 
@@ -32,7 +32,7 @@
 - `webSearch.mode`: `"auto" | "native" | "tool"`, default `"auto"`.
 - `webSearch.model`: optional non-empty Magpie model ID (e.g. `codex/gpt-6-luna`) for standalone tool-mode search.
 - `remoteCompaction.models`: array of non-empty case-sensitive glob patterns (default `[]`). Supports exact IDs, single-segment `*` (`[^/]*`), and cross-segment `**` (`[\s\S]*`). Applies only to the `magpie` provider.
-- `normalizeMagpieEndpoint`: requires HTTPS (except localhost), forbids query/fragment/credentials, strips trailing slashes and trailing `/v1`.
+- `normalizeMagpieEndpoint`: accepts `http://` or `https://`, forbids query/fragment/credentials, strips trailing slashes and trailing `/v1`.
 
 ### Authentication (`src/auth.ts`)
 

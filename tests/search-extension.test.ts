@@ -1433,13 +1433,13 @@ test("throwing readCredential or invalid MAGPIE_GATEWAY_URL during availability,
 
         // Now let readCredential succeed and fail inside bindMagpieCredential via MAGPIE_GATEWAY_URL.
         shouldThrowCredential = false;
-        process.env[MAGPIE_GATEWAY_URL_ENV] = "http://remote.example";
+        process.env[MAGPIE_GATEWAY_URL_ENV] = "ftp://remote.example";
         await pi.emit("model_select", {}, toolCtx);
         assert.deepEqual(pi.getActiveTools(), ["bash", "edit"]);
         const invalidUrlAvailability = runtime.availability(toolCtx);
         assert.equal(invalidUrlAvailability.kind, "none");
         assert.equal(invalidUrlAvailability.available, false);
-        assert.match(invalidUrlAvailability.reason ?? "", /HTTPS|MAGPIE_GATEWAY_URL/i);
+        assert.match(invalidUrlAvailability.reason ?? "", /HTTP|HTTPS|MAGPIE_GATEWAY_URL/i);
     } finally {
         if (originalUrl === undefined) {
             delete process.env[MAGPIE_GATEWAY_URL_ENV];
@@ -1447,4 +1447,71 @@ test("throwing readCredential or invalid MAGPIE_GATEWAY_URL during availability,
             process.env[MAGPIE_GATEWAY_URL_ENV] = originalUrl;
         }
     }
+});
+
+test("tool mode allows omitted tools metadata and rejects tools: false or supportsSearchTool: false with accurate reasons", () => {
+    const omittedTools = webSearchAvailability({
+        configuration,
+        provider: "openai",
+        binding,
+        searchModel: {},
+    });
+    assert.deepEqual(omittedTools, { kind: "tool", available: true });
+
+    const toolsDisabled = webSearchAvailability({
+        configuration,
+        provider: "openai",
+        binding,
+        searchModel: { tools: false },
+    });
+    assert.deepEqual(toolsDisabled, {
+        kind: "tool",
+        available: false,
+        reason: 'Web search model "codex/gpt-6-luna" does not support tools',
+    });
+
+    const searchUnsupported = webSearchAvailability({
+        configuration,
+        provider: "openai",
+        binding,
+        searchModel: { supportsSearchTool: false },
+    });
+    assert.deepEqual(searchUnsupported, {
+        kind: "tool",
+        available: false,
+        reason: 'Web search model "codex/gpt-6-luna" does not support web search',
+    });
+
+    // In auto mode, an incapable fallback search model does not switch away from none.
+    const autoNoFallback = webSearchAvailability({
+        configuration: {
+            ...configuration,
+            webSearch: { enabled: true, mode: "auto", model: "codex/no-search" },
+        },
+        provider: "magpie",
+        mainModel: { id: "codex/main-no-search", supportsSearchTool: false },
+        binding,
+        searchModel: { supportsSearchTool: false },
+    });
+    assert.deepEqual(autoNoFallback, { kind: "none", available: false });
+
+    // In resolveState, when mainModelId === modelId and findSearchModel returns undefined,
+    // ctx.model is used as searchModel fallback instead of being dropped.
+    const runtime = createWebSearchRuntime("/tmp/magpie", {
+        agentDir: "/tmp/magpie",
+        getConfiguration: () => ({
+            ...configuration,
+            webSearch: { enabled: true, mode: "tool" },
+        }),
+        readCredential: () => ({
+            type: "api_key",
+            key: "secret",
+            env: { MAGPIE_GATEWAY_URL: "https://gateway.example" },
+        }),
+        findSearchModel: () => undefined,
+    });
+    assert.deepEqual(
+        runtime.availability(createContext({ model: { provider: "magpie", id: "custom/model" } })),
+        { kind: "tool", available: true },
+    );
 });

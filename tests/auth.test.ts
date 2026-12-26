@@ -521,7 +521,7 @@ describe("Magpie auth", () => {
         const corruptCredential: MagpieCredential = {
             type: "api_key",
             key: "old-key",
-            env: { [MAGPIE_GATEWAY_URL_ENV]: "http://insecure.example.com" },
+            env: { [MAGPIE_GATEWAY_URL_ENV]: "ftp://invalid.example.com" },
         };
         const auth = createMagpieAuth({
             credentialLoader: () => corruptCredential,

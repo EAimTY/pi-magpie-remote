@@ -16,7 +16,7 @@ pi install npm:pi-magpie-remote
 
 ## Quick Start
 
-Set your gateway endpoint (HTTPS required except for `localhost`, `127.0.0.1`, and `[::1]`) and API key without echoing the key or saving it in shell history, then start Pi:
+Set your gateway endpoint (`http://` or `https://`; HTTPS or an encrypted tunnel such as Tailscale/WireGuard is recommended on untrusted networks) and API key without echoing the key or saving it in shell history, then start Pi:
 
 ```bash
 export MAGPIE_GATEWAY_URL="https://magpie.example.com"

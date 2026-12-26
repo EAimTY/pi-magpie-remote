@@ -158,10 +158,6 @@ export function matchesModelGlobs(modelId: string, patterns: readonly string[]):
     return patterns.some((pattern) => matchesModelGlob(modelId, pattern));
 }
 
-function isLoopbackHostname(hostname: string): boolean {
-    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
-}
-
 export function normalizeMagpieEndpoint(endpoint: string): string {
     if (typeof endpoint !== "string" || endpoint.trim() === "") {
         throw new Error("Endpoint is required");
@@ -174,10 +170,8 @@ export function normalizeMagpieEndpoint(endpoint: string): string {
         throw new Error("Endpoint must be an absolute URL");
     }
 
-    const isAllowedProtocol =
-        url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHostname(url.hostname));
-    if (!isAllowedProtocol) {
-        throw new Error("Endpoint must use HTTPS except for localhost");
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+        throw new Error("Endpoint must use HTTP or HTTPS");
     }
     if (url.username || url.password || url.search || url.hash) {
         throw new Error("Endpoint must not contain credentials, query, or fragment");

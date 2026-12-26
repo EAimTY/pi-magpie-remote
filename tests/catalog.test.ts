@@ -351,6 +351,86 @@ describe("Magpie catalog fetch", () => {
             MagpieCatalogError,
         );
     });
+
+    it("skips individual invalid or duplicate models and throws only if zero valid models remain", async () => {
+        const mixedFetch: typeof fetch = async (input) => {
+            const url = new URL(input instanceof URL ? input.toString() : String(input));
+            if (url.pathname === "/v1/codex/models") {
+                return new Response("", { status: 404 });
+            }
+            return new Response(
+                JSON.stringify(
+                    makeMainCatalog([
+                        null,
+                        "not-an-object",
+                        { id: "   ", context_window: 1000, max_output_tokens: 100 },
+                        { id: "missing-context", max_output_tokens: 100 },
+                        { id: "zero-context", context_window: 0, max_output_tokens: 100 },
+                        { id: "missing-output", context_window: 1000 },
+                        { id: "negative-output", context_window: 1000, max_output_tokens: -5 },
+                        {
+                            id: "valid/first",
+                            display_name: "First Valid",
+                            context_window: 8_000,
+                            max_output_tokens: 1_000,
+                            tool_call: true,
+                        },
+                        {
+                            id: "valid/first",
+                            display_name: "Duplicate Ignored",
+                            context_window: 16_000,
+                            max_output_tokens: 2_000,
+                        },
+                        {
+                            id: "valid/no-tool-call",
+                            context_window: 4_000,
+                            max_output_tokens: 512,
+                        },
+                        {
+                            id: "valid/tool-call-false",
+                            context_window: 4_000,
+                            max_output_tokens: 512,
+                            tool_call: false,
+                        },
+                    ]),
+                ),
+                { status: 200 },
+            );
+        };
+
+        const catalog = await fetchCatalog("https://gateway.example.test", "test-key", {
+            fetch: mixedFetch,
+        });
+        assert.deepEqual(
+            catalog.models.map((model) => model.id),
+            ["valid/first", "valid/no-tool-call", "valid/tool-call-false"],
+        );
+        assert.equal(catalog.models[0]?.name, "First Valid");
+        assert.equal(catalog.models[0]?.tools, true);
+        assert.equal("tools" in (catalog.models[1] ?? {}), false);
+        assert.equal(catalog.models[2]?.tools, false);
+
+        const allInvalidFetch: typeof fetch = async (input) => {
+            const url = new URL(input instanceof URL ? input.toString() : String(input));
+            if (url.pathname === "/v1/codex/models") {
+                return new Response("", { status: 404 });
+            }
+            return new Response(
+                JSON.stringify(
+                    makeMainCatalog([
+                        null,
+                        { id: "" },
+                        { id: "bad", context_window: 0, max_output_tokens: 100 },
+                    ]),
+                ),
+                { status: 200 },
+            );
+        };
+        await assert.rejects(
+            fetchCatalog("https://gateway.example.test", "test-key", { fetch: allInvalidFetch }),
+            MagpieCatalogError,
+        );
+    });
 });
 
 describe("Magpie runtime catalog cache", () => {

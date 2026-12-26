@@ -49,7 +49,7 @@ export interface MagpieCatalogModel {
     thinkingLevelMap?: MagpieModelThinkingLevelMap;
     contextWindow: number;
     maxTokens: number;
-    tools: boolean;
+    tools?: boolean;
     supportsParallelToolCalls?: boolean;
     supportsSearchTool?: boolean;
     effectiveContextWindow?: number;
@@ -196,16 +196,20 @@ export async function fetchCatalog(
     const modelIds = new Set<string>();
     for (const mainModel of mainModels) {
         if (!isRecord(mainModel)) {
-            throw new MagpieCatalogError("Catalog contains a non-object model");
+            continue;
         }
         const slugValue = mainModel["id"];
         const slug = typeof slugValue === "string" ? slugValue : "";
         const model = mapCatalogModel(mainModel, codexBySlug.get(slug), baseUrl);
-        if (modelIds.has(model.id)) {
-            throw new MagpieCatalogError(`Catalog contains duplicate model ID: ${model.id}`);
+        if (model === undefined || modelIds.has(model.id)) {
+            continue;
         }
         modelIds.add(model.id);
         models.push(model);
+    }
+
+    if (models.length === 0) {
+        throw new MagpieCatalogError("Catalog contains no valid models");
     }
 
     return {
@@ -232,10 +236,10 @@ function mapCatalogModel(
     mainModel: RemoteCatalogModel,
     codexModel: RemoteCodexModel | undefined,
     baseUrl: string,
-): MagpieCatalogModel {
+): MagpieCatalogModel | undefined {
     const id = typeof mainModel.id === "string" ? mainModel.id : "";
     if (id.trim() === "") {
-        throw new MagpieCatalogError("Catalog model is missing id");
+        return undefined;
     }
 
     const contextWindow = firstPositiveInteger(
@@ -243,11 +247,8 @@ function mapCatalogModel(
         codexModel?.context_window,
     );
     const maxTokens = firstPositiveInteger(mainModel.max_output_tokens);
-    if (contextWindow === undefined) {
-        throw new MagpieCatalogError(`Catalog model has no valid context window: ${id}`);
-    }
-    if (maxTokens === undefined) {
-        throw new MagpieCatalogError(`Catalog model has no valid output limit: ${id}`);
+    if (contextWindow === undefined || maxTokens === undefined) {
+        return undefined;
     }
 
     const remoteLevels =
@@ -289,7 +290,7 @@ function mapCatalogModel(
         ...(thinkingLevelMap === undefined ? {} : { thinkingLevelMap }),
         contextWindow,
         maxTokens,
-        tools: mainModel.tool_call === true,
+        ...(typeof mainModel.tool_call === "boolean" ? { tools: mainModel.tool_call } : {}),
         ...(typeof codexModel?.supports_parallel_tool_calls === "boolean"
             ? { supportsParallelToolCalls: codexModel.supports_parallel_tool_calls }
             : {}),
@@ -789,6 +790,7 @@ function stripProviderField(model: Record<string, unknown>): Record<string, unkn
 const CATALOG_MANAGED_OPTIONAL_KEYS = [
     "thinkingLevelMap",
     "defaultReasoningLevel",
+    "tools",
     "supportsParallelToolCalls",
     "supportsSearchTool",
     "effectiveContextWindow",

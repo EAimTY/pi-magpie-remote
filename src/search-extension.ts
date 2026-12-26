@@ -111,7 +111,7 @@ function errorText(error: unknown): string {
 }
 
 function supportsTools(model: WebSearchModel | undefined): boolean {
-    return model?.tools === true && model.supportsSearchTool !== false;
+    return model?.tools !== false;
 }
 
 function supportsNativeSearch(model: WebSearchModel | undefined): boolean {
@@ -184,7 +184,9 @@ export function webSearchAvailability(
         options.mainModel?.tools !== false &&
         options.binding !== undefined &&
         effectiveSearchModelId !== undefined &&
-        supportsTools(options.searchModel);
+        options.searchModel !== undefined &&
+        supportsTools(options.searchModel) &&
+        options.searchModel.supportsSearchTool !== false;
 
     const modeOptions: WebSearchModeOptions = {
         enabled: configuration.webSearch.enabled,
@@ -237,6 +239,13 @@ export function webSearchAvailability(
             kind: "tool",
             available: false,
             reason: `Web search model "${effectiveSearchModelId}" does not support tools`,
+        };
+    }
+    if (options.searchModel.supportsSearchTool === false) {
+        return {
+            kind: "tool",
+            available: false,
+            reason: `Web search model "${effectiveSearchModelId}" does not support web search`,
         };
     }
 
@@ -403,7 +412,7 @@ export function createWebSearchRuntime(
         const searchModel =
             magpieBinding !== undefined && modelId !== undefined
                 ? mainModelId === modelId
-                    ? lookedUpMain
+                    ? (lookedUpMain ?? mainModel)
                     : findSearchModel(ctx, modelId)
                 : undefined;
 

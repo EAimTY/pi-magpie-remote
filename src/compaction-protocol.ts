@@ -34,9 +34,9 @@ interface NativeResponsesUsageDetails {
 interface NativeResponsesUsage {
     input_tokens: unknown;
     output_tokens: unknown;
-    total_tokens: unknown;
-    input_tokens_details?: NativeResponsesUsageDetails;
-    output_tokens_details?: NativeResponsesUsageDetails;
+    total_tokens?: unknown;
+    input_tokens_details?: NativeResponsesUsageDetails | null;
+    output_tokens_details?: NativeResponsesUsageDetails | null;
 }
 
 interface ResponsesPayload {
@@ -117,22 +117,27 @@ function isNativeResponsesUsage(value: unknown): value is NativeResponsesUsage {
     if (!isRecord(value)) return false;
     const usage = value as unknown as NativeResponsesUsage;
     return (
-        (usage.input_tokens_details === undefined || isRecord(usage.input_tokens_details)) &&
-        (usage.output_tokens_details === undefined || isRecord(usage.output_tokens_details))
+        (usage.input_tokens_details === undefined ||
+            usage.input_tokens_details === null ||
+            isRecord(usage.input_tokens_details)) &&
+        (usage.output_tokens_details === undefined ||
+            usage.output_tokens_details === null ||
+            isRecord(usage.output_tokens_details))
     );
 }
 
-function parseUsage(value: unknown): Usage {
-    if (!isNativeResponsesUsage(value)) {
-        throw new TypeError("Remote compaction response usage is missing or invalid");
-    }
+function parseUsage(value: unknown): Usage | undefined {
+    if (!isNativeResponsesUsage(value)) return undefined;
 
     const inputTokens = finiteNonNegativeNumber(value.input_tokens);
     const outputTokens = finiteNonNegativeNumber(value.output_tokens);
-    const totalTokens = finiteNonNegativeNumber(value.total_tokens);
-    if (inputTokens === undefined || outputTokens === undefined || totalTokens === undefined) {
-        throw new TypeError("Remote compaction response usage is incomplete");
-    }
+    if (inputTokens === undefined || outputTokens === undefined) return undefined;
+
+    const totalTokens =
+        value.total_tokens === undefined || value.total_tokens === null
+            ? inputTokens + outputTokens
+            : finiteNonNegativeNumber(value.total_tokens);
+    if (totalTokens === undefined) return undefined;
 
     const inputDetails = value.input_tokens_details ?? {};
     const cachedTokens = finiteNonNegativeNumber(inputDetails.cached_tokens) ?? 0;

@@ -861,3 +861,53 @@ test("recoverRemoteContext returns unsafe when raw history cannot anchor and sum
     ];
     assert.deepEqual(recoverRemoteContext(entries, messages), { kind: "unsafe" });
 });
+
+test("sameIdentity returns false instead of throwing on invalid endpoint", () => {
+    const details: RemoteCompactionDetails = {
+        format: "magpie-remote-compaction",
+        checkpoint: structuredClone(checkpoint),
+        endpoint: "https://gateway.example",
+        model: "codex/gpt-6-luna",
+        sessionId: "session-1",
+        historyBoundaryEntryId: "kept",
+        tokensBefore: 10,
+    };
+    assert.equal(
+        restoredRemoteContext(
+            details,
+            [userMessage("kept", 1)],
+            { endpoint: "not-a-valid-url", model: "codex/gpt-6-luna" },
+            "session-1",
+        ),
+        undefined,
+    );
+});
+
+test("recoverRemoteContext accepts complete summary with tokensBefore: 0", () => {
+    const details: RemoteCompactionDetails = {
+        format: "magpie-remote-compaction",
+        checkpoint: structuredClone(checkpoint),
+        endpoint: "https://gateway.example",
+        model: "codex/gpt-6-luna",
+        sessionId: "session-1",
+        historyBoundaryEntryId: "missing",
+        tokensBefore: 0,
+    };
+    const entries: SessionEntry[] = [
+        compactionEntry("latest", details, {
+            firstKeptEntryId: "missing",
+            summary: "Complete zero-token summary",
+            tokensBefore: 0,
+        }),
+    ];
+    const messages: AgentMessage[] = [
+        {
+            role: "compactionSummary",
+            summary: "Complete zero-token summary",
+            tokensBefore: 0,
+            timestamp: 1,
+        },
+        userMessage("retained", 2),
+    ];
+    assert.deepEqual(recoverRemoteContext(entries, messages), { kind: "summary" });
+});

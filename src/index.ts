@@ -40,7 +40,6 @@ import {
     MAGPIE_CATALOG_TTL_MS,
     MAGPIE_GATEWAY_URL_ENV,
     MAGPIE_PROVIDER_ID,
-    matchesModelGlobs,
     normalizeMagpieEndpoint,
 } from "./config.ts";
 import {
@@ -560,10 +559,7 @@ export default function magpieRemoteExtension(pi: ExtensionAPI): void {
 
         const model = ctx.model;
         let identity: RemoteCompactionIdentity | undefined;
-        if (
-            model?.provider === MAGPIE_PROVIDER_ID &&
-            matchesModelGlobs(model.id, readRemoteCompactionPatterns(agentDir))
-        ) {
+        if (model?.provider === MAGPIE_PROVIDER_ID) {
             try {
                 const candidate = {
                     endpoint: normalizeMagpieEndpoint(model.baseUrl),
@@ -623,7 +619,7 @@ export default function magpieRemoteExtension(pi: ExtensionAPI): void {
                 ? remoteCompactionIdentity(model as Model<"openai-responses">)
                 : undefined;
 
-        return await createRemoteCompactionHandler({
+        const result = await createRemoteCompactionHandler({
             identity: () => identity,
             transport: async (request: RemoteCompactionRequest) => {
                 const binding = magpieBinding(agentDir);
@@ -660,5 +656,9 @@ export default function magpieRemoteExtension(pi: ExtensionAPI): void {
             },
             modelPatterns: readRemoteCompactionPatterns(agentDir),
         })(event, ctx);
+        if (result?.compaction) {
+            checkpointStates.delete(ctx.sessionManager.getSessionId());
+        }
+        return result;
     });
 }
