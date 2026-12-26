@@ -76,3 +76,12 @@ Create `magpie.json` in your Pi agent directory (`~/.pi/agent/magpie.json` or `$
     - **Native mode**: translates `{ type: "function", name: "web_search" }` on the wire to `{ type: "web_search" }` only when owned by this extension and declared in the request. Sources are recorded via `magpie.web_search.sources` custom entries (no LLM context pollution; `pi -p` prints the assistant reply cleanly).
     - **Tool mode**: sends only the query in an isolated `/v1/responses` request and records helper-model spend via `kind: "web_search"` usage entries.
 - `remoteCompaction.models` (default `[]`): case-sensitive glob allowlist of Magpie model IDs for remote compaction (exact IDs, `*` within a segment, `**` across segments).
+
+## License
+
+Dual-licensed under either of:
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT License ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
